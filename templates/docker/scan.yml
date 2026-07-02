@@ -1,0 +1,15 @@
+container_scan:
+  stage: container-security
+  image:
+    name: aquasec/trivy:0.58.1
+    entrypoint: [""]
+  needs: [{job: docker_build, artifacts: true}]
+  script:
+    - docker load -i image.tar
+    - trivy image --exit-code 1 --severity CRITICAL,HIGH --format json --output trivy.json "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA"
+    - trivy image --format cyclonedx --output sbom.cyclonedx.json "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA"
+  artifacts:
+    when: always
+    paths: [trivy.json, sbom.cyclonedx.json]
+    expire_in: 1 week
+  allow_failure: false

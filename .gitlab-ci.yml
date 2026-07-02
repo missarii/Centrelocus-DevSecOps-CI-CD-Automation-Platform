@@ -1,0 +1,45 @@
+# Centrelocus SecureDevOps example pipeline. Include all templates below, or remove an include together with any job `needs:` that references it.
+workflow:
+  rules:
+    - if: '$CI_COMMIT_BRANCH'
+    - if: '$CI_COMMIT_TAG'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - when: never
+
+stages:
+  - validate
+  - build
+  - quality
+  - security
+  - test
+  - package
+  - container-security
+  - infrastructure
+  - deploy-staging
+  - verify
+  - deploy-production
+  - rollback
+
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  DOCKER_TLS_CERTDIR: "/certs"
+  HEALTHCHECK_URL: ""
+
+cache:
+  key:
+    files: [requirements.txt]
+  paths: [.cache/pip]
+
+include:
+  - local: '/templates/python/build.yml'
+  - local: '/templates/python/quality.yml'
+  - local: '/templates/python/security.yml'
+  - local: '/templates/python/test.yml'
+  - local: '/templates/docker/build.yml'
+  - local: '/templates/docker/scan.yml'
+  - local: '/templates/terraform/validate.yml'
+  - local: '/templates/terraform/security.yml'
+  - local: '/templates/terraform/deploy.yml'
+  - local: '/templates/aws/deploy-staging.yml'
+  - local: '/templates/aws/deploy-production.yml'
+  - local: '/templates/aws/rollback.yml'

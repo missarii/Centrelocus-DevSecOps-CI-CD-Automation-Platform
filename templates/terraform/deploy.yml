@@ -1,0 +1,45 @@
+# Plan is saved and reviewed; apply uses that exact plan file. AWS auth via GitLab OIDC only (no long-lived keys).
+terraform_plan:
+  stage: infrastructure
+  image:
+    name: hashicorp/terraform:1.9.8
+    entrypoint: [""]
+  id_tokens:
+    AWS_ID_TOKEN:
+      aud: sts.amazonaws.com
+  needs: [{job: docker_build, artifacts: true}]
+  script:
+    - printf %s "$AWS_ID_TOKEN" > "$CI_PROJECT_DIR/.aws_token"; export AWS_WEB_IDENTITY_TOKEN_FILE="$CI_PROJECT_DIR/.aws_token"
+    - : "${AWS_ROLE_ARN:?set AWS_ROLE_ARN}"; : "${AWS_REGION:?set AWS_REGION}"; : "${IMAGE_DIGEST:?missing IMAGE_DIGEST from docker_build}"
+    - cd infrastructure/terraform/environments/production
+    - terraform init -input=false
+    - terraform plan -input=false -out=tfplan -var="image_ref=$IMAGE_REF"
+    - terraform show -json tfplan > plan.json
+  artifacts:
+    when: always
+    paths: [infrastructure/terraform/environments/production/tfplan, infrastructure/terraform/environments/production/plan.json]
+    expire_in: 7 days
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - if: '$CI_COMMIT_TAG'
+
+terraform_apply:
+  stage: deploy-production
+  image:
+    name: hashicorp/terraform:1.9.8
+    entrypoint: [""]
+  id_tokens:
+    AWS_ID_TOKEN:
+      aud: sts.amazonaws.com
+  needs: [{job: terraform_plan, artifacts: true}]
+  environment: production
+  when: manual
+  script:
+    - printf %s "$AWS_ID_TOKEN" > "$CI_PROJECT_DIR/.aws_token"; export AWS_WEB_IDENTITY_TOKEN_FILE="$CI_PROJECT_DIR/.aws_token"
+    - : "${AWS_ROLE_ARN:?set AWS_ROLE_ARN}"
+    - cd infrastructure/terraform/environments/production
+    - terraform init -input=false
+    - terraform apply -input=false tfplan
+  rules:
+    - if: '$CI_COMMIT_TAG'

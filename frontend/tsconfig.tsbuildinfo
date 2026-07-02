@@ -1,0 +1,1 @@
+{"root":["./src/main.ts","./src/router.ts","./src/vite-env.d.ts","./src/services/api.ts","./src/stores/auth.ts","./src/App.vue","./src/views/Admin.vue","./src/views/Dashboard.vue","./src/views/Deployments.vue","./src/views/Login.vue","./src/views/Pipelines.vue","./src/views/Projects.vue","./src/views/Security.vue","./tests/smoke.test.ts"],"version":"5.9.3"}

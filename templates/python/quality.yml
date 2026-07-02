@@ -1,0 +1,8 @@
+code_quality:
+  extends: .python_setup
+  stage: quality
+  script:
+    - pip install "ruff==0.7.4" "mypy==1.13.0"
+    - ruff check .
+    - mypy app
+  allow_failure: false

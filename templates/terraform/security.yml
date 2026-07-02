@@ -1,0 +1,25 @@
+terraform_security_checkov:
+  stage: infrastructure
+  image:
+    name: bridgecrew/checkov:3.2.27
+    entrypoint: [""]
+  script:
+    - checkov -d infrastructure/terraform --framework terraform --output json --output-file-path checkov.json
+  artifacts:
+    when: always
+    paths: [checkov.json]
+    expire_in: 1 week
+  allow_failure: false
+
+terraform_security_trivy:
+  stage: infrastructure
+  image:
+    name: aquasec/trivy:0.58.1
+    entrypoint: [""]
+  script:
+    - trivy fs --scanners config --exit-code 1 --severity CRITICAL,HIGH --format json --output trivy-config.json infrastructure/terraform
+  artifacts:
+    when: always
+    paths: [trivy-config.json]
+    expire_in: 1 week
+  allow_failure: false

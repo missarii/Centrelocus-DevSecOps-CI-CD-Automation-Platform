@@ -1,0 +1,26 @@
+# Python build template — pin tool versions; secrets via CI variables/OIDC only.
+.python_setup:
+  image: python:3.12-slim
+  before_script:
+    - python --version
+    - python -m pip install --upgrade "pip==24.3.1"
+
+validate:
+  extends: .python_setup
+  stage: validate
+  script:
+    - python -m compileall -q .
+
+build:
+  extends: .python_setup
+  stage: build
+  script:
+    - |
+      if [ -f poetry.lock ]; then pip install poetry==1.8.3 && poetry export -f requirements.txt -o /tmp/req.txt --without-hashes && pip install -r /tmp/req.txt;
+      elif [ -f requirements.txt ]; then pip install -r requirements.txt;
+      elif [ -f pyproject.toml ]; then pip install .;
+      else echo "No supported dependency file found" && exit 1; fi
+    - pip check
+  artifacts:
+    paths: [requirements.txt]
+    expire_in: 1 week

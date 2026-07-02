@@ -1,0 +1,11 @@
+terraform_validate:
+  stage: infrastructure
+  image:
+    name: hashicorp/terraform:1.9.8
+    entrypoint: [""]
+  script:
+    - cd infrastructure/terraform
+    - terraform fmt -check -recursive
+    - terraform init -backend=false -input=false
+    - terraform validate
+  allow_failure: false

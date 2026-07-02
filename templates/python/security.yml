@@ -1,0 +1,25 @@
+security_scan:
+  extends: .python_setup
+  stage: security
+  script:
+    - pip install "semgrep==1.86.0" "bandit==1.8.0" "pip-audit==2.7.3"
+    - semgrep scan --config auto --error --json --output semgrep.json .
+    - bandit -r app -f json -o bandit.json
+    - pip-audit --format json --output pip-audit.json
+  artifacts:
+    when: always
+    paths: [semgrep.json, bandit.json, pip-audit.json]
+    expire_in: 1 week
+  allow_failure: false
+
+secret_scan:
+  stage: security
+  image:
+    name: zricethezav/gitleaks:v8.21.2
+    entrypoint: [""]
+  script:
+    - gitleaks git . --redact --exit-code 1 --report-format json --report-path gitleaks.json
+  artifacts:
+    when: always
+    paths: [gitleaks.json]
+  allow_failure: false

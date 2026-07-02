@@ -1,0 +1,5 @@
+aws_region = "us-east-1"
+image_ref = "123456789012.dkr.ecr.us-east-1.amazonaws.com/replace-me@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+subnets = ["subnet-00000000000000000"]
+security_groups = ["sg-00000000000000000"]
+desired_count = 1

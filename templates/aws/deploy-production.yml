@@ -1,0 +1,32 @@
+# Manual, tag-only. Requires an approved release in SecureDevOps and successful terraform_apply.
+# Required CI variables: AWS_ROLE_ARN, AWS_REGION, ECS_CLUSTER, ECS_SERVICE, ECS_TASK_FAMILY, ECR_REPO, HEALTHCHECK_URL.
+deploy_production:
+  stage: deploy-production
+  image: amazon/aws-cli:2.17.34
+  id_tokens:
+    AWS_ID_TOKEN:
+      aud: sts.amazonaws.com
+  needs:
+    - job: docker_build
+      artifacts: true
+    - job: container_scan
+      artifacts: false
+    - job: terraform_apply
+      artifacts: false
+  environment: production
+  when: manual
+  timeout: 60m
+  script:
+    - printf %s "$AWS_ID_TOKEN" > "$CI_PROJECT_DIR/.aws_token"; export AWS_WEB_IDENTITY_TOKEN_FILE="$CI_PROJECT_DIR/.aws_token"
+    - : "${AWS_ROLE_ARN:?set AWS_ROLE_ARN}"; : "${AWS_REGION:?set AWS_REGION}"; : "${ECS_CLUSTER:?set ECS_CLUSTER}"; : "${ECS_SERVICE:?set ECS_SERVICE}"; : "${ECS_TASK_FAMILY:?set ECS_TASK_FAMILY}"; : "${ECR_REPO:?set ECR_REPO (host/repo)}"; : "${IMAGE_DIGEST:?missing IMAGE_DIGEST from docker_build}"; : "${HEALTHCHECK_URL:?set HEALTHCHECK_URL}"
+    - dnf install -y jq || yum install -y jq
+    - aws sts get-caller-identity
+    - aws ecs describe-task-definition --task-definition "$ECS_TASK_FAMILY" --query taskDefinition --output json > current.json
+    - jq --arg IMG "$ECR_REPO@$IMAGE_DIGEST" 'del(.taskDefinitionArn,.revision,.status,.requiresAttributes,.compatibilities,.registeredAt,.registeredBy) | .containerDefinitions[0].image = $IMG' current.json > new.json
+    - ARN=$(aws ecs register-task-definition --cli-input-json file://new.json --query 'taskDefinition.taskDefinitionArn' --output text)
+    - aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" --task-definition "$ARN" --force-new-deployment > /dev/null
+    - aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE"
+    - for i in $(seq 1 30); do curl -fsS "$HEALTHCHECK_URL" && exit 0; sleep 10; done; curl -fsS "$HEALTHCHECK_URL"
+  rules:
+    - if: '$CI_COMMIT_TAG'
+    - when: never

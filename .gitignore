@@ -1,0 +1,15 @@
+.env
+node_modules/
+dist/
+__pycache__/
+*.db
+.pytest_cache/
+.terraform/
+*.tfstate
+*.tfstate.*
+tfplan
+plan.json
+.venv/
+backend/.venv/
+frontend/node_modules/
+_build_history.py
